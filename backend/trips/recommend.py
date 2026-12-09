@@ -7,7 +7,7 @@ One tier is added in front: miles under No Travel conditions, so a route that
 cannot be driven never wins on a technicality.
 """
 from .risk import RiskLevel
-
+import math
 MILES_DECIMALS = 1        # differences smaller than 0.1 mi are noise, not signal
 RISK_DECIMALS = 2
 TIME_BUCKET_SECONDS = 60  # travel times within the same minute count as equal
@@ -22,7 +22,7 @@ CRITERIA = (
 
 
 def format_duration(seconds):
-    minutes = max(0, round(seconds / 60))
+    minutes = max(0, math.floor(seconds / 60 + 0.5))
     hours, minutes = divmod(minutes, 60)
     return f"{hours}h {minutes:02d}m" if hours else f"{minutes}m"
 
