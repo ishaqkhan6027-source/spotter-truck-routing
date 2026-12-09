@@ -91,4 +91,7 @@ def serialize_route(route):
     if "checkpoints" in route:
         data["checkpoints"] = route["checkpoints"]
         data["missing_weather_count"] = route.get("missing_weather_count", 0)
+    for key in ("summary", "rank", "recommended", "vs_recommended"):
+        if key in route:
+            data[key] = route[key]
     return data

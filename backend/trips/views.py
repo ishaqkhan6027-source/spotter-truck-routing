@@ -1,7 +1,7 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from . import analysis, mapbox, routing, weather
+from . import analysis, mapbox, recommend, routing, weather
 from .geo import haversine_miles
 from .serializers import RouteRequestSerializer
 
@@ -41,6 +41,8 @@ def routes_view(request):
         analysis.analyze_routes(
             routes, data["departure_time"], data["interval_miles"], data["load_weight_lb"]
         )
+        recommendation = recommend.recommend_routes(routes)
+        
     except mapbox.PlaceNotFound as exc:
         return Response({"error": str(exc)}, status=404)
     except mapbox.NoRouteError as exc:
@@ -57,6 +59,7 @@ def routes_view(request):
             "departure_time": analysis.iso_utc(data["departure_time"]),
             "load_weight_lb": data["load_weight_lb"],
             "interval_miles": data["interval_miles"],
+            "recommendation": recommendation,
             "routes": [routing.serialize_route(r) for r in routes],
         }
     )

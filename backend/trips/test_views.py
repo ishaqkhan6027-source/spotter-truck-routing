@@ -32,9 +32,17 @@ def make_body(**overrides):
     return body
 
 
+CHECKPOINT = {
+    "index": 0,
+    "kind": "start",
+    "segment_miles": 10.0,
+    "risk": {"overall": "Low", "overall_score": 0},
+}
+
+
 def attach_checkpoints(routes, *args, **kwargs):
     for route in routes:
-        route["checkpoints"] = [{"index": 0}]
+        route["checkpoints"] = [dict(CHECKPOINT)]
         route["missing_weather_count"] = 0
     return routes
 
@@ -70,7 +78,11 @@ class RoutesViewTests(APISimpleTestCase):
         self.assertEqual(route["distance_miles"], 100.0)
         self.assertEqual(route["duration_seconds"], 6000)
         self.assertEqual(route["coordinates"], [[-100.12346, 40.0], [-99.0, 40.0]])
-        self.assertEqual(route["checkpoints"], [{"index": 0}])
+        self.assertEqual(route["checkpoints"], [CHECKPOINT])
+        self.assertTrue(route["recommended"])
+        self.assertEqual(route["rank"], 1)
+        self.assertEqual(route["summary"]["severe_miles"], 0.0)
+        self.assertEqual(payload["recommendation"]["route_id"], "route-1")
         self.assertEqual(payload["load_weight_lb"], 45_000)
         self.assertEqual(payload["interval_miles"], 25)
         self.assertTrue(payload["departure_time"].endswith("Z"))
