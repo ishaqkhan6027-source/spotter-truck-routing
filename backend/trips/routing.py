@@ -80,7 +80,7 @@ def get_route_options(origin, destination, count=ROUTE_COUNT):
 
 
 def serialize_route(route):
-    return {
+    data = {
         "id": route["id"],
         "name": route["name"],
         "source": route["source"],
@@ -88,3 +88,7 @@ def serialize_route(route):
         "duration_seconds": round(route["duration_seconds"]),
         "coordinates": [[round(lng, 5), round(lat, 5)] for lng, lat in route["coordinates"]],
     }
+    if "checkpoints" in route:
+        data["checkpoints"] = route["checkpoints"]
+        data["missing_weather_count"] = route.get("missing_weather_count", 0)
+    return data

@@ -1,4 +1,13 @@
+from datetime import timedelta
+
+from django.utils import timezone
 from rest_framework import serializers
+
+from .checkpoints import INTERVAL_CHOICES
+
+MAX_LOAD_LB = 100_000
+MAX_DEPARTURE_DAYS_AHEAD = 7
+DEPARTURE_GRACE = timedelta(hours=1)
 
 
 class LocationField(serializers.Field):
@@ -24,3 +33,17 @@ class LocationField(serializers.Field):
 class RouteRequestSerializer(serializers.Serializer):
     origin = LocationField()
     destination = LocationField()
+    departure_time = serializers.DateTimeField()
+    load_weight_lb = serializers.FloatField(min_value=0, max_value=MAX_LOAD_LB)
+    interval_miles = serializers.ChoiceField(choices=INTERVAL_CHOICES, default=25)
+
+    def validate_departure_time(self, value):
+        now = timezone.now()
+        if value < now - DEPARTURE_GRACE:
+            raise serializers.ValidationError("Departure time is in the past.")
+        if value > now + timedelta(days=MAX_DEPARTURE_DAYS_AHEAD):
+            raise serializers.ValidationError(
+                f"Departure must be within {MAX_DEPARTURE_DAYS_AHEAD} days "
+                "(the weather forecast does not reach further)."
+            )
+        return value

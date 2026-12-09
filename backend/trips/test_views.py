@@ -1,8 +1,9 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from rest_framework.test import APISimpleTestCase
 
-from . import mapbox
+from . import mapbox, weather
 
 DALLAS = {"lng": -96.8, "lat": 32.78, "label": "Dallas"}
 DENVER = {"lng": -104.99, "lat": 39.74, "label": "Denver"}
@@ -14,6 +15,28 @@ ROUTE = {
     "duration_seconds": 6000.4,
     "coordinates": [(-100.123456, 40.0), (-99.0, 40.0)],
 }
+
+
+def future(hours=2):
+    return (datetime.now(timezone.utc) + timedelta(hours=hours)).isoformat()
+
+
+def make_body(**overrides):
+    body = {
+        "origin": DALLAS,
+        "destination": DENVER,
+        "departure_time": future(),
+        "load_weight_lb": 45_000,
+    }
+    body.update(overrides)
+    return body
+
+
+def attach_checkpoints(routes, *args, **kwargs):
+    for route in routes:
+        route["checkpoints"] = [{"index": 0}]
+        route["missing_weather_count"] = 0
+    return routes
 
 
 class GeocodeViewTests(APISimpleTestCase):
@@ -33,21 +56,53 @@ class RoutesViewTests(APISimpleTestCase):
     def post(self, body):
         return self.client.post("/api/routes/", body, format="json")
 
-    def test_returns_rounded_routes(self):
+    def post_ok(self, body):
         with patch("trips.views.routing.get_route_options", return_value=[dict(ROUTE)]):
-            response = self.post({"origin": DALLAS, "destination": DENVER})
+            with patch("trips.views.analysis.analyze_routes", side_effect=attach_checkpoints) as mocked:
+                response = self.post(body)
+        return response, mocked
+
+    def test_returns_rounded_routes_with_checkpoints(self):
+        response, _ = self.post_ok(make_body())
         self.assertEqual(response.status_code, 200)
-        route = response.json()["routes"][0]
+        payload = response.json()
+        route = payload["routes"][0]
         self.assertEqual(route["distance_miles"], 100.0)
         self.assertEqual(route["duration_seconds"], 6000)
         self.assertEqual(route["coordinates"], [[-100.12346, 40.0], [-99.0, 40.0]])
+        self.assertEqual(route["checkpoints"], [{"index": 0}])
+        self.assertEqual(payload["load_weight_lb"], 45_000)
+        self.assertEqual(payload["interval_miles"], 25)
+        self.assertTrue(payload["departure_time"].endswith("Z"))
+
+    def test_arguments_reach_the_analysis(self):
+        _, mocked = self.post_ok(make_body(interval_miles=50, load_weight_lb=12_000))
+        routes, departure, interval, load = mocked.call_args[0]
+        self.assertEqual(interval, 50)
+        self.assertEqual(load, 12_000)
+        self.assertIsNotNone(departure.tzinfo)
 
     def test_missing_fields_are_400(self):
         self.assertEqual(self.post({"origin": DALLAS}).status_code, 400)
+        body = make_body()
+        del body["departure_time"]
+        self.assertEqual(self.post(body).status_code, 400)
+
+    def test_invalid_values_are_400(self):
+        cases = {
+            "past departure": make_body(departure_time=future(-5)),
+            "departure too far ahead": make_body(departure_time=future(24 * 10)),
+            "bad interval": make_body(interval_miles=15),
+            "negative load": make_body(load_weight_lb=-1),
+            "huge load": make_body(load_weight_lb=500_000),
+        }
+        for name, body in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.post(body).status_code, 400)
 
     def test_same_place_is_400(self):
         with patch("trips.views.routing.get_route_options") as mocked:
-            response = self.post({"origin": DALLAS, "destination": DALLAS})
+            response = self.post(make_body(destination=DALLAS))
         self.assertEqual(response.status_code, 400)
         mocked.assert_not_called()
 
@@ -59,5 +114,15 @@ class RoutesViewTests(APISimpleTestCase):
         for error, status in cases:
             with self.subTest(error=type(error).__name__):
                 with patch("trips.views.routing.get_route_options", side_effect=error):
-                    response = self.post({"origin": DALLAS, "destination": DENVER})
+                    response = self.post(make_body())
                 self.assertEqual(response.status_code, status)
+
+    def test_weather_failure_is_502(self):
+        with patch("trips.views.routing.get_route_options", return_value=[dict(ROUTE)]):
+            with patch(
+                "trips.views.analysis.analyze_routes",
+                side_effect=weather.WeatherError("weather down"),
+            ):
+                response = self.post(make_body())
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["error"], "weather down")
