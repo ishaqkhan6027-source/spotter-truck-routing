@@ -58,10 +58,15 @@ def _get(url, params):
 
 
 def geocode(query, limit=5):
-    """Place name to a list of {label, lng, lat}. US results only."""
-    data = _get(
-        GEOCODE_URL, {"q": query, "limit": limit, "country": "us", "language": "en"}
-    )
+    """Place name to a list of {label, lng, lat}.
+
+    Searches worldwide unless GEOCODE_COUNTRIES (comma-separated ISO codes,
+    e.g. "us" or "us,ca") limits it.
+    """
+    params = {"q": query, "limit": limit, "language": "en"}
+    if settings.GEOCODE_COUNTRIES:
+        params["country"] = settings.GEOCODE_COUNTRIES
+    data = _get(GEOCODE_URL, params)
     results = []
     for feature in data.get("features", []):
         props = feature.get("properties", {})
@@ -74,8 +79,7 @@ def geocode(query, limit=5):
         )
         results.append({"label": label, "lng": lng, "lat": lat})
     return results
-
-
+ 
 def fetch_routes(origin, destination, via=None, alternatives=True):
     """Driving routes between two (lng, lat) points, optionally through `via`.
 

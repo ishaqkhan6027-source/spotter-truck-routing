@@ -89,4 +89,23 @@ export interface TripResponse {
   interval_miles: IntervalMiles;
   recommendation: Recommendation | null;
   routes: RouteOption[];
+  corridor: Corridor;   
+  
+}
+
+export interface Corridor {
+  spacing_miles: number;
+  points: [number, number][]; // [lng, lat]
+}
+
+export interface HeatmapCell {
+  lng: number;
+  lat: number;
+  scores: number[]; // 0-4 per hour (Low to No Travel), -1 when there is no forecast
+}
+
+export interface HeatmapResponse {
+  start: string; // ISO time of hour 0
+  hours: number; // 49: now through now + 48 h
+  points: HeatmapCell[];
 }

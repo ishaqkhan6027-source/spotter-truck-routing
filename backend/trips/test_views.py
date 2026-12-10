@@ -86,6 +86,8 @@ class RoutesViewTests(APISimpleTestCase):
         self.assertEqual(payload["load_weight_lb"], 45_000)
         self.assertEqual(payload["interval_miles"], 25)
         self.assertTrue(payload["departure_time"].endswith("Z"))
+        self.assertEqual(payload["corridor"]["spacing_miles"], 3.0)
+        self.assertEqual(payload["corridor"]["points"][0], [-100.1235, 40.0])
 
     def test_arguments_reach_the_analysis(self):
         _, mocked = self.post_ok(make_body(interval_miles=50, load_weight_lb=12_000))
@@ -136,5 +138,40 @@ class RoutesViewTests(APISimpleTestCase):
                 side_effect=weather.WeatherError("weather down"),
             ):
                 response = self.post(make_body())
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.json()["error"], "weather down")
+
+class HeatmapViewTests(APISimpleTestCase):
+    def post(self, body):
+        return self.client.post("/api/heatmap/", body, format="json")
+
+    def test_returns_the_heatmap(self):
+        payload = {"start": "2026-12-09T14:00:00Z", "hours": 49, "points": []}
+        with patch("trips.views.heatmap.build_heatmap", return_value=payload) as mocked:
+            response = self.post({"points": [[-96.8, 32.78]], "load_weight_lb": 45_000})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), payload)
+        points, load = mocked.call_args[0]
+        self.assertEqual(points, [(-96.8, 32.78)])
+        self.assertEqual(load, 45_000)
+
+    def test_invalid_requests_are_400(self):
+        cases = {
+            "no points": {"points": [], "load_weight_lb": 1000},
+            "too many points": {"points": [[-96.8, 32.78]] * 251, "load_weight_lb": 1000},
+            "coordinates out of range": {"points": [[-300, 32.78]], "load_weight_lb": 1000},
+            "point with three values": {"points": [[1, 2, 3]], "load_weight_lb": 1000},
+            "negative load": {"points": [[-96.8, 32.78]], "load_weight_lb": -5},
+            "missing load": {"points": [[-96.8, 32.78]]},
+        }
+        for name, body in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(self.post(body).status_code, 400)
+
+    def test_weather_failure_is_502(self):
+        with patch(
+            "trips.views.heatmap.build_heatmap", side_effect=weather.WeatherError("weather down")
+        ):
+            response = self.post({"points": [[-96.8, 32.78]], "load_weight_lb": 1000})
         self.assertEqual(response.status_code, 502)
         self.assertEqual(response.json()["error"], "weather down")

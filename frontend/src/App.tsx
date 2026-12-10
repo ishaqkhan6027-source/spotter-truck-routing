@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchRoutes, isAbortError } from "./api";
 import { CheckpointPanel } from "./components/CheckpointPanel";
-import { Legend } from "./components/Legend";
-import { MapView } from "./components/MapView";
 import { RecommendationBanner } from "./components/RecommendationBanner";
 import { RouteCard } from "./components/RouteCard";
 import { TripForm } from "./components/TripForm";
 import { formatDateTime, shortLabel } from "./format";
 import { routeColor } from "./risk";
 import type { TripRequest, TripResponse } from "./types";
+import { MapPane } from "./components/MapPane";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -110,19 +109,14 @@ export default function App() {
       </aside>
 
       <main className="map-pane">
-        <MapView
-          trip={trip}
-          selectedRouteId={selectedRouteId}
-          selectedCheckpoint={selectedCheckpoint}
-          onSelectRoute={selectRoute}
-          onSelectCheckpoint={selectCheckpoint}
-        />
-        <Legend />
-        {status === "loading" && (
-          <div className="map-overlay" role="status">
-            <span>Calculating routes and weather…</span>
-          </div>
-        )}
+        <MapPane
+        trip={trip}
+        loading={status === "loading"}
+        selectedRouteId={selectedRouteId}
+        selectedCheckpoint={selectedCheckpoint}
+        onSelectRoute={selectRoute}
+        onSelectCheckpoint={selectCheckpoint}
+      />
       </main>
     </div>
   );

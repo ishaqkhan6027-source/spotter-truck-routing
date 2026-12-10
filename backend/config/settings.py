@@ -142,3 +142,4 @@ CORS_ALLOWED_ORIGINS = os.getenv(
 ).split(",")
 
 MAPBOX_TOKEN = os.getenv("MAPBOX_TOKEN", "")
+GEOCODE_COUNTRIES = os.getenv("GEOCODE_COUNTRIES", "").replace(" ", "")

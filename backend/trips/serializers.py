@@ -47,3 +47,22 @@ class RouteRequestSerializer(serializers.Serializer):
                 "(the weather forecast does not reach further)."
             )
         return value
+    
+MAX_HEATMAP_POINTS = 250
+
+
+class HeatmapRequestSerializer(serializers.Serializer):
+    points = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.FloatField(), min_length=2, max_length=2
+        ),
+        min_length=1,
+        max_length=MAX_HEATMAP_POINTS,
+    )
+    load_weight_lb = serializers.FloatField(min_value=0, max_value=MAX_LOAD_LB)
+
+    def validate_points(self, value):
+        for lng, lat in value:
+            if not (-180 <= lng <= 180 and -90 <= lat <= 90):
+                raise serializers.ValidationError("Coordinates are out of range.")
+        return value
