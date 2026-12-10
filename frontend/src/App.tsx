@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchRoutes, isAbortError } from "./api";
 import { CheckpointPanel } from "./components/CheckpointPanel";
+import { MapPane } from "./components/MapPane";
 import { RecommendationBanner } from "./components/RecommendationBanner";
 import { RouteCard } from "./components/RouteCard";
 import { TripForm } from "./components/TripForm";
+import { WeatherIcon } from "./components/WeatherIcon";
 import { formatDateTime, shortLabel } from "./format";
 import { routeColor } from "./risk";
 import type { TripRequest, TripResponse } from "./types";
-import { MapPane } from "./components/MapPane";
 
 type Status = "idle" | "loading" | "success" | "error";
 
@@ -55,13 +56,16 @@ export default function App() {
   const rankedRoutes = trip ? [...trip.routes].sort((a, b) => a.rank - b.rank) : [];
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <header className="brand">
+    <div className="page">
+      <header className="topbar">
+        <WeatherIcon level="Low" size={52} />
+        <div>
           <h1>Weather-Aware Truck Routing</h1>
-          <p>Compare three routes by weather risk, load weight and travel time.</p>
-        </header>
+          <p>Choose the safest route by weather, load weight and travel time.</p>
+        </div>
+      </header>
 
+      <main className="page-main">
         <TripForm loading={status === "loading"} onSubmit={handleSubmit} />
 
         {error && (
@@ -71,20 +75,22 @@ export default function App() {
         )}
 
         {trip && (
-          <>
-            <section className="trip-summary">
-              <h2>
-                {shortLabel(trip.origin.label)} → {shortLabel(trip.destination.label)}
-              </h2>
-              <p>
-                Departs {formatDateTime(trip.departure_time)} · {trip.load_weight_lb.toLocaleString("en-US")} lb ·
-                checkpoint every {trip.interval_miles} mi
-              </p>
-            </section>
+          <section className="results" aria-label="Route options">
+            <div className="results-top">
+              <div className="trip-summary">
+                <h2>
+                  {shortLabel(trip.origin.label)} → {shortLabel(trip.destination.label)}
+                </h2>
+                <p>
+                  Departs {formatDateTime(trip.departure_time)} ·{" "}
+                  {trip.load_weight_lb.toLocaleString("en-US")} lb · checkpoint every{" "}
+                  {trip.interval_miles} mi
+                </p>
+              </div>
+              {trip.recommendation && <RecommendationBanner recommendation={trip.recommendation} />}
+            </div>
 
-            {trip.recommendation && <RecommendationBanner recommendation={trip.recommendation} />}
-
-            <ul className="route-list">
+            <ul className="route-grid">
               {rankedRoutes.map((route) => (
                 <li key={route.id}>
                   <RouteCard
@@ -96,27 +102,38 @@ export default function App() {
                 </li>
               ))}
             </ul>
+          </section>
+        )}
 
-            {selectedRoute && (
+        <section className="workspace">
+          <aside className="details" aria-label="Checkpoint details">
+            {selectedRoute ? (
               <CheckpointPanel
                 route={selectedRoute}
                 selectedIndex={selectedCheckpoint}
                 onSelect={(index) => selectCheckpoint(selectedRoute.id, index)}
               />
+            ) : (
+              <div className="empty-state">
+                <WeatherIcon level="Moderate" size={72} />
+                <strong>No trip yet</strong>
+                <span>
+                  Enter a trip above. You will see three routes compared here, with weather and ETA
+                  for every checkpoint.
+                </span>
+              </div>
             )}
-          </>
-        )}
-      </aside>
+          </aside>
 
-      <main className="map-pane">
-        <MapPane
-        trip={trip}
-        loading={status === "loading"}
-        selectedRouteId={selectedRouteId}
-        selectedCheckpoint={selectedCheckpoint}
-        onSelectRoute={selectRoute}
-        onSelectCheckpoint={selectCheckpoint}
-      />
+          <MapPane
+            trip={trip}
+            loading={status === "loading"}
+            selectedRouteId={selectedRouteId}
+            selectedCheckpoint={selectedCheckpoint}
+            onSelectRoute={selectRoute}
+            onSelectCheckpoint={selectCheckpoint}
+          />
+        </section>
       </main>
     </div>
   );
