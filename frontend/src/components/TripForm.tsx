@@ -63,27 +63,21 @@ export function TripForm({ loading, onSubmit }: Props) {
     });
   }
 
-  return (
-    <form className="panel form-grid" onSubmit={handleSubmit} noValidate>
-      <PlaceInput label="Origin" value={origin} onChange={setOrigin} placeholder="e.g. Dallas, TX" />
-      <PlaceInput
-        label="Destination"
-        value={destination}
-        onChange={setDestination}
-        placeholder="e.g. Denver, CO"
-      />
-      <button
-        type="button"
-        className="link-button"
-        onClick={() => {
-          setOrigin({ text: "Dallas, TX", place: null });
-          setDestination({ text: "Denver, CO", place: null });
-        }}
-      >
-        Use an example (Dallas to Denver)
-      </button>
-
-      <div className="row">
+    return (
+    <form className="search-card" onSubmit={handleSubmit} noValidate>
+      <div className="search-grid">
+        <PlaceInput
+          label="Origin"
+          value={origin}
+          onChange={setOrigin}
+          placeholder="e.g. Dallas, TX"
+        />
+        <PlaceInput
+          label="Destination"
+          value={destination}
+          onChange={setDestination}
+          placeholder="e.g. Denver, CO"
+        />
         <div className="field">
           <label htmlFor="departure">Departure</label>
           <input
@@ -108,36 +102,56 @@ export function TripForm({ loading, onSubmit }: Props) {
             onChange={(event) => setLoad(event.target.value)}
           />
         </div>
+        <div className="field">
+          <span className="label" id="spacing-label">
+            Checkpoint every
+          </span>
+          <div className="segmented" role="group" aria-labelledby="spacing-label">
+            {INTERVALS.map((miles) => (
+              <button
+                key={miles}
+                type="button"
+                aria-pressed={spacing === miles}
+                onClick={() => setSpacing(miles)}
+              >
+                {miles} mi
+              </button>
+            ))}
+          </div>
+        </div>
+        <button type="submit" className="primary search-button" disabled={loading}>
+          {loading ? "Calculating…" : "Find the safest route"}
+        </button>
       </div>
 
-      <div className="presets">
-        {LOAD_PRESETS.map((preset) => (
-          <button key={preset} type="button" className="preset" onClick={() => setLoad(String(preset))}>
-            {preset.toLocaleString("en-US")}
-          </button>
-        ))}
-      </div>
-      <p className="hint">
-        Heavy loads raise wind risk: above 30,000 lb at 45–54 mph is No Travel, and above 40,000 lb at
-        35–44 mph is Severe.
-      </p>
-
-      <div className="field">
-        <span className="label" id="spacing-label">
-          Weather checkpoint every
-        </span>
-        <div className="segmented" role="group" aria-labelledby="spacing-label">
-          {INTERVALS.map((miles) => (
+      <div className="search-extras">
+        <span className="extras-label">Load presets</span>
+        <div className="presets">
+          {LOAD_PRESETS.map((preset) => (
             <button
-              key={miles}
+              key={preset}
               type="button"
-              aria-pressed={spacing === miles}
-              onClick={() => setSpacing(miles)}
+              className="preset"
+              onClick={() => setLoad(String(preset))}
             >
-              {miles} mi
+              {preset.toLocaleString("en-US")}
             </button>
           ))}
         </div>
+        <span className="hint">
+          Heavy loads raise wind risk: over 30,000 lb at 45 - 54 mph is No Travel, over 40,000 lb at
+          35 - 44 mph is Severe.
+        </span>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setOrigin({ text: "Dallas, TX", place: null });
+            setDestination({ text: "Denver, CO", place: null });
+          }}
+        >
+          Use an example (Dallas to Denver)
+        </button>
       </div>
 
       {formError && (
@@ -145,9 +159,5 @@ export function TripForm({ loading, onSubmit }: Props) {
           {formError}
         </p>
       )}
-      <button type="submit" className="primary" disabled={loading}>
-        {loading ? "Calculating…" : "Find the safest route"}
-      </button>
     </form>
-  );
-}
+  )}

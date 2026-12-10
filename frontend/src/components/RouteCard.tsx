@@ -1,13 +1,24 @@
+import type { CSSProperties } from "react";
 import { formatDuration, formatMiles } from "../format";
 import { RISK_COLORS, RISK_LEVELS } from "../risk";
 import type { RouteOption } from "../types";
 import { RiskChip } from "./RiskChip";
+import { WeatherIcon } from "./WeatherIcon";
 
 interface Props {
   route: RouteOption;
   color: string;
   selected: boolean;
   onSelect: () => void;
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="rc-stat">
+      <b>{value}</b>
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export function RouteCard({ route, color, selected, onSelect }: Props) {
@@ -18,21 +29,30 @@ export function RouteCard({ route, color, selected, onSelect }: Props) {
     <button
       type="button"
       className={`route-card${selected ? " selected" : ""}`}
-      style={{ borderLeftColor: color }}
+      style={{ "--route-color": color } as CSSProperties}
       aria-pressed={selected}
       onClick={onSelect}
     >
-      <span className="route-head">
-        <span className="route-name">{route.name}</span>
-        {route.recommended && <span className="badge">Recommended</span>}
-        <span className="worst" title="Worst conditions along this route">
-          <RiskChip level={summary.worst_level} />
+      <span className="rc-top">
+        <WeatherIcon level={summary.worst_level} />
+        <span className="rc-tags">
+          {route.recommended && <span className="badge">Recommended</span>}
+          <span title="Worst conditions along this route">
+            <RiskChip level={summary.worst_level} />
+          </span>
         </span>
       </span>
-      <span className="route-meta">
-        {formatMiles(route.distance_miles)} · {formatDuration(route.duration_seconds)}
+
+      <span className="rc-name">
+        <i className="swatch" />
+        {route.name}
+      </span>
+      <span className="rc-time">{formatDuration(route.duration_seconds)}</span>
+      <span className="rc-meta">
+        {formatMiles(route.distance_miles)}
         {route.source === "detour" && " · generated alternative"}
       </span>
+
       {total > 0 && (
         <span className="risk-bar" role="img" aria-label="Share of the route at each risk level">
           {RISK_LEVELS.map((level) => {
@@ -47,14 +67,16 @@ export function RouteCard({ route, color, selected, onSelect }: Props) {
           })}
         </span>
       )}
-      <span className="stats">
+
+      <span className="rc-stats">
         {summary.no_travel_miles > 0 && (
-          <span>No Travel {formatMiles(summary.no_travel_miles, 1)}</span>
+          <Stat label="No Travel" value={formatMiles(summary.no_travel_miles, 1)} />
         )}
-        <span>Severe {formatMiles(summary.severe_miles, 1)}</span>
-        <span>High {formatMiles(summary.high_miles, 1)}</span>
-        <span>Avg risk {summary.average_risk.toFixed(2)}</span>
+        <Stat label="Severe" value={formatMiles(summary.severe_miles, 1)} />
+        <Stat label="High" value={formatMiles(summary.high_miles, 1)} />
+        <Stat label="Avg risk" value={summary.average_risk.toFixed(2)} />
       </span>
+
       {route.vs_recommended && <span className="vs">{route.vs_recommended}</span>}
     </button>
   );

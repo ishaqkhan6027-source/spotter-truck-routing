@@ -65,7 +65,7 @@ export function MapPane({
   }
 
   return (
-    <main className="map-pane">
+    <section className="map-card" aria-label="Map and forecast timeline">
       <div className="map-stage">
         <MapView
           trip={trip}
@@ -101,6 +101,6 @@ export function MapPane({
           onToggleHeat={setShowHeat}
         />
       )}
-    </main>
+    </section>
   );
 }
