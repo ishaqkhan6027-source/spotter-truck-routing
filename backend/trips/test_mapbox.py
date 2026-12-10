@@ -88,3 +88,14 @@ class GeocodeAndTransportTests(SimpleTestCase):
     def test_missing_token(self):
         with self.assertRaises(mapbox.MapboxError):
             mapbox.geocode("Dallas")
+
+    def test_searches_worldwide_by_default(self):
+        with patch("trips.mapbox._get", return_value={"features": []}) as mocked:
+            mapbox.geocode("Lahore")
+        self.assertNotIn("country", mocked.call_args[0][1])
+
+    @override_settings(GEOCODE_COUNTRIES="us,ca")
+    def test_can_be_limited_to_countries(self):
+        with patch("trips.mapbox._get", return_value={"features": []}) as mocked:
+            mapbox.geocode("Dallas")
+        self.assertEqual(mocked.call_args[0][1]["country"], "us,ca")

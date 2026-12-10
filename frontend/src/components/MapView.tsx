@@ -2,13 +2,18 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef } from "react";
 import { checkpointLabel, formatTime } from "../format";
+import { HeatCorridor } from "../heatCorridor";
 import { RISK_COLORS, routeColor } from "../risk";
-import type { Checkpoint, Place, TripResponse } from "../types";
+import type { Checkpoint, HeatmapResponse, Place, TripResponse } from "../types";
 
 interface Props {
   trip: TripResponse | null;
   selectedRouteId: string | null;
   selectedCheckpoint: number | null;
+  heatmap: HeatmapResponse | null;
+  hourIndex: number;
+  showHeat: boolean;
+  spacingMiles: number;
   onSelectRoute: (routeId: string) => void;
   onSelectCheckpoint: (routeId: string, index: number) => void;
 }
@@ -43,7 +48,7 @@ function addPin(group: L.LayerGroup, place: Place, label: string) {
 
 /** Restyles existing layers in place: no rebuild when the selection changes. */
 function applySelection(layers: Map<string, RouteLayers>, selectedId: string | null) {
-  layers.forEach(({ line, dots, radius}, id) => {
+  layers.forEach(({ line, dots, radius }, id) => {
     const selected = id === selectedId;
     line.setStyle({ weight: selected ? 7 : 4, opacity: selected ? 0.95 : 0.5 });
     for (const dot of dots) {
@@ -52,7 +57,7 @@ function applySelection(layers: Map<string, RouteLayers>, selectedId: string | n
         opacity: selected ? 1 : 0.6,
         fillOpacity: selected ? 1 : 0.6,
       });
-        dot.setRadius(selected ? radius : 3);
+      dot.setRadius(selected ? radius : 3);
     }
   });
   const selectedLayers = selectedId ? layers.get(selectedId) : undefined;
@@ -66,6 +71,10 @@ export function MapView({
   trip,
   selectedRouteId,
   selectedCheckpoint,
+  heatmap,
+  hourIndex,
+  showHeat,
+  spacingMiles,
   onSelectRoute,
   onSelectCheckpoint,
 }: Props) {
@@ -74,6 +83,7 @@ export function MapView({
   const tripLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayersRef = useRef<Map<string, RouteLayers>>(new Map());
   const ringRef = useRef<L.CircleMarker | null>(null);
+  const heatRef = useRef<HeatCorridor | null>(null);
   const handlersRef = useRef({ onSelectRoute, onSelectCheckpoint });
 
   useEffect(() => {
@@ -91,7 +101,8 @@ export function MapView({
 
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
-      attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
 
     tripLayerRef.current = L.layerGroup().addTo(map);
@@ -186,6 +197,28 @@ export function MapView({
     }).addTo(map);
     if (!map.getBounds().contains(position)) map.panTo(position);
   }, [trip, selectedRouteId, selectedCheckpoint]);
+
+  // 5. Build the heat layer when new forecast data arrives.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !heatmap) return;
+    const heat = new HeatCorridor(map, heatmap, spacingMiles);
+    heatRef.current = heat;
+    return () => {
+      heat.destroy();
+      heatRef.current = null;
+    };
+  }, [heatmap, spacingMiles]);
+
+  // 6. Moving the slider only recolours the existing layer.
+  useEffect(() => {
+    heatRef.current?.setHour(hourIndex);
+  }, [heatmap, hourIndex]);
+
+  // 7. Show or hide the heat layer.
+  useEffect(() => {
+    heatRef.current?.setVisible(showHeat);
+  }, [heatmap, showHeat]);
 
   return <div ref={containerRef} className="map" role="region" aria-label="Route map" />;
 }

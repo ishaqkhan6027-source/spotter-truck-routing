@@ -48,3 +48,7 @@ export function toLocalInputValue(date: Date): string {
     `T${pad(date.getHours())}:${pad(date.getMinutes())}`
   );
 }
+
+const hourFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric" });
+
+export const formatHour = (date: Date): string => hourFormat.format(date);

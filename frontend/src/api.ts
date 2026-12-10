@@ -1,4 +1,4 @@
-import type { Place, TripRequest, TripResponse } from "./types";
+import type { HeatmapResponse, Place, TripRequest, TripResponse } from "./types";
 
 const API_BASE: string = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 
@@ -8,6 +8,7 @@ const FIELD_LABELS: Record<string, string> = {
   departure_time: "Departure time",
   load_weight_lb: "Load weight",
   interval_miles: "Checkpoint spacing",
+  points: "Corridor points",
 };
 
 export function isAbortError(error: unknown): boolean {
@@ -61,6 +62,19 @@ export function fetchRoutes(payload: TripRequest, signal?: AbortSignal): Promise
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
+  });
+}
+
+export function fetchHeatmap(
+  points: [number, number][],
+  loadWeightLb: number,
+  signal?: AbortSignal,
+): Promise<HeatmapResponse> {
+  return request<HeatmapResponse>("/api/heatmap/", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ points, load_weight_lb: loadWeightLb }),
     signal,
   });
 }
